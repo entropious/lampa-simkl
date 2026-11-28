@@ -1736,7 +1736,10 @@
     // TorrServer — он помнит, какие файлы раздачи проигрывались (POST /viewed,
     // action list). Поэтому при запуске торрента запоминаем раздачу — хэш и
     // какой файл какой серии, — а потом спрашиваем у TorrServer, что из неё
-    // играло, и отмечаем эти серии. Спрашиваем при возврате на вкладку и при
+    // играло, и отмечаем эти серии — только те, что плейлист прошёл подряд
+    // от запущенной: до неё он не доходит, а дальше идёт без пропусков.
+    // Отметки TorrServer на других файлах (открывали раньше, открылись
+    // случайно) серию в Simkl не отмечают. Спрашиваем при возврате на вкладку и при
     // старте Lampa, пока раздача свежая. Уже просмотренное в Simkl не
     // отправляется — это решает markWatched по свежему статусу.
     var TORRENT_TTL = 3 * 24 * 60 * 60 * 1000;
@@ -1768,21 +1771,32 @@
     function registerTorrent(data, card, method) {
         var hash = String(data.torrent_hash).toLowerCase();
         var session = torrents[hash] || { files: {}, done: [] };
+        var started = Number(data.id);
 
         session.at = Date.now();
         session.card = launchCard(card);
         session.method = method;
+        // Порядок плейлиста с запущенной серии: дальше неё плеер и пойдёт
+        session.chain = [];
 
-        [data].concat(Array.isArray(data.playlist) ? data.playlist : []).forEach(function (item) {
+        var playlist = Array.isArray(data.playlist) && data.playlist.length ? data.playlist : [data];
+        var from = -1;
+
+        playlist.forEach(function (item, i) {
             var index = item && Number(item.id);
             if (!index && index !== 0) return;
+            if (index === started && from < 0) from = i;
 
             var place = itemPlace(card, method, item);
             if (place) session.files[index] = { season: place.season, episode: place.episode };
         });
 
+        playlist.slice(Math.max(from, 0)).forEach(function (item) {
+            var index = item && Number(item.id);
+            if ((index || index === 0) && session.chain.indexOf(index) < 0) session.chain.push(index);
+        });
+
         // Запущенная серия уже отмечена
-        var started = Number(data.id);
         if ((started || started === 0) && session.done.indexOf(started) === -1) session.done.push(started);
 
         torrents[hash] = session;
@@ -1812,15 +1826,26 @@
                 var session = torrents[hash];
                 if (!session || !Array.isArray(list)) return;
 
+                var opened = {};
                 list.forEach(function (viewed) {
                     var index = Number(viewed && viewed.file_index);
-                    var place = session.files[index];
+                    if (index || index === 0) opened[index] = true;
+                });
 
-                    if (!place || session.done.indexOf(index) !== -1) return;
+                // Сессия из старой версии без порядка — отмечать не по чему
+                var chain = Array.isArray(session.chain) ? session.chain : [];
+
+                for (var i = 0; i < chain.length; i++) {
+                    var index = chain[i];
+                    // Запущенную отметили при запуске; дальше — пока подряд
+                    if (i > 0 && !opened[index]) break;
+
+                    var place = session.files[index];
+                    if (!place || session.done.indexOf(index) !== -1) continue;
 
                     session.done.push(index);
                     markWatched(launchEntry(session.card, session.method, place));
-                });
+                }
 
                 persistTorrents();
             }, function () {}, JSON.stringify({ action: 'list', hash: hash }));
@@ -1921,6 +1946,17 @@
                 }
             });
 
+            if (list.method === 'tv' && place && place.season) {
+                var season_no = place.season;
+                e.menu.push({
+                    title: 'Снять отметки с ' + season_no + '-го сезона',
+                    subtitle: simkl ? 'TorrServer и удалить из Simkl' : 'TorrServer',
+                    simkl_action: function () {
+                        clearTorrentSeason(hash, list, season_no);
+                    }
+                });
+            }
+
             if (list.viewed && Object.keys(list.viewed).length) {
                 e.menu.push({
                     title: 'Снять отметки со всех серий',
@@ -1990,6 +2026,37 @@
         var places = indexes.map(function (index) { return list.files[index]; }).filter(Boolean);
         if (list.method !== 'tv') places = places.length ? [{}] : [];
         if (places.length) unmarkWatched(launchEntry(list.card, list.method, places[0]), places);
+    }
+
+    // Весь сезон раздачи: у TorrServer нет снятия по списку, поэтому по
+    // файлу; из Simkl — все серии сезона, что есть в раздаче (непросмотренные
+    // unmarkWatched и так пропускает)
+    function clearTorrentSeason(hash, list, season) {
+        var indexes = Object.keys(list.files).map(Number).filter(function (index) {
+            var place = list.files[index];
+            return place && place.season === season;
+        });
+        if (!indexes.length) return;
+
+        var left = indexes.length;
+        var failed = false;
+
+        indexes.forEach(function (index) {
+            torrentViewedRequest({ action: 'rem', hash: hash, file_index: index }, function () {
+                if (list.viewed) delete list.viewed[index];
+                sessionFile(hash, index, false);
+                torrentViewedChanged(hash, index, false);
+                if (!--left && !failed) Lampa.Noty.show('Отметки ' + season + '-го сезона сняты');
+            }, function () {
+                if (!failed) Lampa.Noty.show('TorrServer не ответил');
+                failed = true;
+            }, true);
+        });
+
+        if (!ready() || !list.card) return;
+
+        var places = indexes.map(function (index) { return list.files[index]; });
+        unmarkWatched(launchEntry(list.card, list.method, places[0]), places);
     }
 
     // Убрать из истории Simkl фильм или серии. У аниме из нескольких частей

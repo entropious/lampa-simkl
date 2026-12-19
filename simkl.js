@@ -368,7 +368,12 @@
             '</svg>'
     };
 
+    // Подпись метки на постере Lampa режет до 5em, и «Просмотрено» выходит
+    // «Просмот…», хотя место до рейтинга есть. Даём ей всё до рейтинга:
+    // он справа внизу, шириной около 4em в единицах метки
     var STYLES = `
+        .card__marker { max-width: calc(100% - 4.6em); box-sizing: border-box; }
+        .card__marker > span { max-width: none; min-width: 0; }
         .full-start-new__details.simkl-status-line { display: flex; align-items: center; }
         .simkl-status-line .simkl-icon { width: 1.1em; height: 1.1em; margin-right: 0.4em; flex-shrink: 0; }
         .simkl-status-line .simkl-icon svg { width: 100%; height: 100%; display: block; }

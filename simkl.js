@@ -2709,6 +2709,9 @@
     // Последний результат check: меню, которое строится сразу за ним, берёт
     // «выбрано» отсюда (родное меню постера без премиума его не ставит)
     var last_check = null;
+    // Её карточка и метки CUB до подмены — для «убрать из Simkl»
+    var last_card = null;
+    var last_raw = null;
 
     function loadMarks() {
         try {
@@ -2820,6 +2823,10 @@
             var status = check.apply(this, arguments);
             var mark = ready() && marks[markKey(card)];
 
+            last_card = card;
+            last_raw = {};
+            MARKS.forEach(function (m) { last_raw[m] = !!(status && status[m]); });
+
             if (mark && status) {
                 // Simkl — источник правды: старая метка CUB рядом не нужна
                 MARKS.forEach(function (m) { status[m] = m === mark; });
@@ -2847,6 +2854,10 @@
         if (!ready() || !items || !items.some(markItem)) return;
 
         var status = last_check;
+        var card = last_card;
+        var raw = last_raw;
+        var mark = card && marks[markKey(card)];
+        var enabled = Lampa.Controller.enabled().name;
 
         items.forEach(function (item) {
             if (!markItem(item)) return;
@@ -2855,6 +2866,14 @@
             item.ghost = false;
             delete item.onDraw;
             if (status) item.picked = !!status[item.where || item.type];
+
+            // Выбор уже отмеченного статуса Simkl — убрать тайтл из Simkl.
+            // Lampa сочла бы это новой установкой: в CUB статуса нет. Свой
+            // onSelect у пункта Select зовёт раньше общего, так что до Lampa
+            // выбор не доходит
+            if (mark && (item.where || item.type) === mark) {
+                item.onSelect = function () { removeStatus(card, raw, enabled); };
+            }
         });
 
         var draw = params.onDraw;
@@ -2865,6 +2884,64 @@
                 return draw.apply(this, arguments);
             };
         }
+    }
+
+    // Убрать из Simkl можно только через /sync/history/remove, а он стирает и
+    // отметки серий — поэтому спрашиваем. Гонки, из-за которой снятие при смене
+    // статуса не уходит в Simkl (см. followFavorite), здесь нет: это отдельное
+    // действие, следом ничего не ставится. Старую метку CUB под ним снимаем
+    // тоже, иначе она вылезла бы на постер вместо убранной.
+    function removeStatus(card, raw, enabled) {
+        var method = Core.cardMethod(card);
+        var mark = marks[markKey(card)];
+
+        function back() {
+            Lampa.Controller.toggle(enabled);
+        }
+
+        Lampa.Select.show({
+            title: 'Убрать из Simkl?',
+            items: [
+                {
+                    title: 'Убрать',
+                    subtitle: mark === 'scheduled' ? Core.cardTitle(card) : 'Отметки просмотренных серий тоже сотрутся',
+                    remove: true
+                },
+                { title: 'Отмена' }
+            ],
+            onBack: back,
+            onSelect: function (item) {
+                back();
+                if (!item.remove) return;
+
+                api({
+                    path: '/sync/history/remove',
+                    method: 'POST',
+                    auth: true,
+                    body: mediaBody(card, method, null),
+                    onDone: function () {
+                        invalidate(method, card.id);
+                        setMark(method, card.id, '');
+
+                        MARKS.forEach(function (m) {
+                            if (raw && raw[m]) Lampa.Favorite.remove(m, card);
+                        });
+
+                        fetchStatus(method, card.id, function () {
+                            redrawMarks(card);
+
+                            var current = Core.currentCard();
+                            if (current && String(current.card.id) === String(card.id)) refresh(current);
+                        });
+
+                        Lampa.Noty.show('Simkl: убрано из списков');
+                    },
+                    onFail: function () {
+                        Lampa.Noty.show('Simkl: не удалось убрать');
+                    }
+                });
+            }
+        });
     }
 
     function startMarks() {

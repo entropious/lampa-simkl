@@ -2726,13 +2726,16 @@
         }
     }
 
-    // «Продолжение следует» — сериал в «Смотрю», где отмечено всё вышедшее, а
-    // дальше ещё будут серии. «Отложено» в Lampa не бывает — это «Смотрю».
-    function markOf(list, watched, aired, total) {
+    // «Продолжение следует» — сериал в «Смотрю», где отмечено всё вышедшее.
+    // Объявлены ли следующие серии, не важно: у одних сериалов дата новой
+    // серии уже есть, у других нет, а досмотрены одинаково. Закончившийся
+    // досмотренный Simkl сам переносит в «Просмотрено». «Отложено» в Lampa не
+    // бывает — это «Смотрю».
+    function markOf(list, watched, aired) {
         if (list === 'completed') return 'viewed';
         if (list === 'dropped') return 'thrown';
         if (list === 'plantowatch') return 'scheduled';
-        if (list === 'watching' && aired && watched >= aired && total > aired) return 'continued';
+        if (list === 'watching' && aired && watched >= aired) return 'continued';
         return 'look';
     }
 
@@ -2764,8 +2767,7 @@
         if (!ready()) return;
         if (!status || !status.list) return setMark(method, id, '');
 
-        var aired = status.episodes_aired || 0;
-        setMark(method, id, markOf(status.list, status.episodes_watched || 0, aired, status.episodes_total || aired));
+        setMark(method, id, markOf(status.list, status.episodes_watched || 0, status.episodes_aired || 0));
     }
 
     // Вся библиотека разом: три запроса. Аниме из частей сводится к сериалу,
@@ -2784,7 +2786,7 @@
                 var aired = (row.item.total_episodes_count || 0) - (row.item.not_aired_episodes_count || 0);
 
                 item.status = row.item.status;
-                item.mark = markOf(row.item.status, row.item.watched_episodes_count || 0, aired, row.item.total_episodes_count || 0);
+                item.mark = markOf(row.item.status, row.item.watched_episodes_count || 0, aired);
 
                 return item;
             }).filter(Boolean);

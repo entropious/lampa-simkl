@@ -275,14 +275,16 @@
         dropped: 'Брошено'
     };
 
-    // Категории родного «Избранного» и их пара в Simkl. «Нравится»,
-    // «Запланировано», «Продолжение следует» и история остаются чисто
-    // локальными: у Simkl нет статуса, который значил бы то же самое.
+    // Категории родного «Избранного» и их пара в Simkl. «Нравится» и история
+    // остаются чисто локальными: у Simkl нет статуса, который значил бы то же
+    // самое. «Продолжение следует» — это «Смотрю» с досмотренным вышедшим.
     // Синхронизация односторонняя, Lampa → Simkl: списки Lampa плагин не
     // трогает, чтобы не переписать то, что человек собирал руками.
     var FAVORITE_MAP = {
         look: 'watching',
         viewed: 'completed',
+        scheduled: 'plantowatch',
+        continued: 'watching',
         wath: 'plantowatch',
         book: 'plantowatch',
         thrown: 'dropped'
@@ -748,6 +750,7 @@
         function done(status) {
             cache[key] = { at: Date.now(), status: status };
             persistCache();
+            statusMark(method, id, status);
 
             var waiting = inflight[key] || [];
             delete inflight[key];
@@ -1271,7 +1274,10 @@
             auth: true,
             body: body || mediaBody(ctx.card, ctx.method, extra),
             onDone: function (data) {
-                if (rejected(data)) return Lampa.Noty.show('Simkl: тайтл не найден');
+                if (rejected(data)) {
+                    redrawMarks(card);
+                    return Lampa.Noty.show('Simkl: тайтл не найден');
+                }
 
                 if (expects_episodes && !(data && data.added && data.added.episodes)) {
                     return Lampa.Noty.show('Simkl: ничего не отмечено');
@@ -2125,11 +2131,14 @@
 
     // Действия своих пунктов в чужих меню (меню серии торрента): onSelect
     // там Lampa, и наших флагов она не знает — зовём действие после неё
+    // Заодно снимаем замок с пунктов статусов (unlockMarks).
     function wrapSelect() {
         if (!Lampa.Select || !Lampa.Select.show || Lampa.Select.show.simkl_wrapped) return;
 
         var show = Lampa.Select.show;
         var wrapped = function (params) {
+            unlockMarks(params);
+
             var items = params && Array.isArray(params.items) ? params.items : null;
 
             if (items && items.some(function (item) { return item && typeof item.simkl_action === 'function'; })) {
@@ -2266,7 +2275,7 @@
             dropCache(cacheKey(method, card.id));
 
             return fetchStatus(method, card.id, function (status) {
-                if (movieWatched(status)) return;
+                if (movieWatched(status)) return redrawMarks(card);
                 addToList(card, method, list);
             });
         }
@@ -2284,9 +2293,20 @@
                 if (rejected(data)) return Lampa.Noty.show('Simkl: тайтл не найден');
 
                 invalidate(method, card.id);
+                // Статус перечитываем: «Просмотрено» и «Продолжение следует»
+                // зависят от отмеченных серий. Карточку перерисовываем в любом
+                // случае: с входом в CUB кнопка «Избранное» крутится, пока не
+                // придёт state:changed, а CUB на статус без премиума его не шлёт
+                fetchStatus(method, card.id, function () {
+                    redrawMarks(card);
+
+                    var current = Core.currentCard();
+                    if (current && String(current.card.id) === String(card.id)) refresh(current);
+                });
                 Lampa.Noty.show('Simkl: ' + LISTS[list]);
             },
             onFail: function () {
+                redrawMarks(card);
                 Lampa.Noty.show('Simkl: не удалось изменить статус');
             }
         });
@@ -2651,8 +2671,214 @@
         });
 
         Lampa.Favorite.listener.follow('remove', function (e) {
+            // Снятие статуса в Simkl не уходит. Сменить статус в меню — это
+            // для Lampa снять старый и поставить новый, и /sync/history/remove
+            // по старому шёл бы наперегонки с add-to-list по новому: мог
+            // убрать тайтл из Simkl совсем, а с ним и все отметки серий.
+            if (MARKS.indexOf(e.where) !== -1) return;
+
             var list = e.card && FAVORITE_MAP[e.where];
             if (list) dropFavorite(e.card, list);
+        });
+    }
+
+    // --- Статусы на постерах --------------------------------------------------
+
+    // Метки «Смотрю», «Просмотрено», «Брошено» на постерах и пункты статусов в
+    // меню карточки Lampa держит в закладках CUB, а их сервер теперь пускает
+    // только с премиумом: bookmarks/add с типом look, viewed или thrown без
+    // подписки отвечает 555 «Нет премиум доступа» (обычные «Закладки»
+    // ставятся). Поэтому статус берём из Simkl: подменяем Lampa.Favorite.check
+    // — через него метку читают постер, кнопка «Избранное» на карточке и меню.
+    // Пункты статусов в меню разблокируем, выбор уходит в Simkl по FAVORITE_MAP.
+    var MARKS_KEY = 'simkl_marks';
+    var MARKS = ['look', 'viewed', 'scheduled', 'continued', 'thrown'];
+    var MARKS_EVERY = 10 * 60 * 1000;
+    // Источники с tmdb-id: у карточек других (Кинопоиск и т. п.) свои id, и
+    // по ним метка встала бы на чужой тайтл
+    var MARK_SOURCES = ['tmdb', 'cub', SOURCE];
+
+    var marks = {};
+    var marks_at = 0;
+    var marks_loading = false;
+    // Последний результат check: меню, которое строится сразу за ним, берёт
+    // «выбрано» отсюда (родное меню постера без премиума его не ставит)
+    var last_check = null;
+
+    function loadMarks() {
+        try {
+            marks = Lampa.Storage.get(MARKS_KEY, '{}') || {};
+        } catch (e) {
+            console.error('Simkl: не удалось прочитать статусы', e);
+        }
+    }
+
+    function persistMarks() {
+        try {
+            Lampa.Storage.set(MARKS_KEY, marks);
+        } catch (e) {
+            console.error('Simkl: не удалось записать статусы', e);
+        }
+    }
+
+    // «Продолжение следует» — сериал в «Смотрю», где отмечено всё вышедшее, а
+    // дальше ещё будут серии. «Отложено» в Lampa не бывает — это «Смотрю».
+    function markOf(list, watched, aired, total) {
+        if (list === 'completed') return 'viewed';
+        if (list === 'dropped') return 'thrown';
+        if (list === 'plantowatch') return 'scheduled';
+        if (list === 'watching' && aired && watched >= aired && total > aired) return 'continued';
+        return 'look';
+    }
+
+    function markKey(card) {
+        if (!card || !Number(card.id)) return '';
+        if (card.source && MARK_SOURCES.indexOf(card.source) === -1) return '';
+
+        return Core.cardMethod(card) + ':' + Number(card.id);
+    }
+
+    // Без card — перерисовать все постеры. Причина update без method: на
+    // read Lampa перезагружает экран, а на add — пересчитывает расписание
+    function redrawMarks(card) {
+        Lampa.Listener.send('state:changed', card ? { target: 'favorite', reason: 'update', card: card } : { target: 'favorite', reason: 'update' });
+    }
+
+    function setMark(method, id, mark) {
+        var key = method + ':' + Number(id);
+        if ((marks[key] || '') === (mark || '')) return;
+
+        if (mark) marks[key] = mark;
+        else delete marks[key];
+
+        persistMarks();
+        redrawMarks({ id: Number(id) });
+    }
+
+    function statusMark(method, id, status) {
+        if (!ready()) return;
+        if (!status || !status.list) return setMark(method, id, '');
+
+        var aired = status.episodes_aired || 0;
+        setMark(method, id, markOf(status.list, status.episodes_watched || 0, aired, status.episodes_total || aired));
+    }
+
+    // Вся библиотека разом: три запроса. Аниме из частей сводится к сериалу,
+    // его метка — по самой «живой» части, как ряды панели (LIST_RANK).
+    function refreshMarks(force) {
+        if (!ready() || marks_loading) return;
+        if (!force && Date.now() - marks_at < MARKS_EVERY) return;
+
+        marks_loading = true;
+
+        loadLibrary(function (rows) {
+            var entries = rows.map(function (row) {
+                var item = rowEntry(row);
+                if (!item) return null;
+
+                var aired = (row.item.total_episodes_count || 0) - (row.item.not_aired_episodes_count || 0);
+
+                item.status = row.item.status;
+                item.mark = markOf(row.item.status, row.item.watched_episodes_count || 0, aired, row.item.total_episodes_count || 0);
+
+                return item;
+            }).filter(Boolean);
+
+            normalize(entries, function (resolved) {
+                var next = {};
+                var rank = {};
+
+                resolved.forEach(function (item) {
+                    if (!item.tmdb || !(item.status in LIST_RANK)) return;
+
+                    var key = item.method + ':' + item.tmdb;
+                    if (key in rank && rank[key] <= LIST_RANK[item.status]) return;
+
+                    rank[key] = LIST_RANK[item.status];
+                    next[key] = item.mark;
+                });
+
+                marks = next;
+                marks_at = Date.now();
+                marks_loading = false;
+
+                persistMarks();
+                redrawMarks();
+            });
+        }, function () {
+            marks_loading = false;
+        });
+    }
+
+    function wrapFavoriteCheck() {
+        var check = Lampa.Favorite && Lampa.Favorite.check;
+        if (!check || check.simkl_wrapped) return;
+
+        var wrapped = function (card) {
+            var status = check.apply(this, arguments);
+            var mark = ready() && marks[markKey(card)];
+
+            if (mark && status) {
+                // Simkl — источник правды: старая метка CUB рядом не нужна
+                MARKS.forEach(function (m) { status[m] = m === mark; });
+                status.any = true;
+            }
+
+            last_check = ready() ? status : null;
+
+            return status;
+        };
+
+        wrapped.simkl_wrapped = true;
+        Lampa.Favorite.check = wrapped;
+    }
+
+    function markItem(item) {
+        return !!(item && item.collect && MARKS.indexOf(item.where || item.type) !== -1);
+    }
+
+    // Пункты статусов без премиума Lampa рисует с замком: noenter и onDraw,
+    // который по нажатию зовёт окно покупки. Снимаем и то и другое, а
+    // «выбрано» ставим по Simkl.
+    function unlockMarks(params) {
+        var items = params && Array.isArray(params.items) ? params.items : null;
+        if (!ready() || !items || !items.some(markItem)) return;
+
+        var status = last_check;
+
+        items.forEach(function (item) {
+            if (!markItem(item)) return;
+
+            item.noenter = false;
+            item.ghost = false;
+            delete item.onDraw;
+            if (status) item.picked = !!status[item.where || item.type];
+        });
+
+        var draw = params.onDraw;
+
+        if (draw) {
+            params.onDraw = function (html, item) {
+                if (markItem(item)) return;
+                return draw.apply(this, arguments);
+            };
+        }
+    }
+
+    function startMarks() {
+        loadMarks();
+        wrapFavoriteCheck();
+        wrapSelect();
+
+        // Постеры главной бывают отрисованы раньше, чем загрузился плагин.
+        // Метки из кэша рисуем сразу, не дожидаясь Simkl: при сбое сети или
+        // Simkl иначе они так и не появились бы
+        if (ready() && Object.keys(marks).length) redrawMarks();
+
+        setTimeout(function () { refreshMarks(true); }, 8000);
+
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') refreshMarks(false);
         });
     }
 
@@ -4387,6 +4613,7 @@
         addSettings();
         startAutomark();
         startTorrentMenu();
+        startMarks();
         scheduleExport();
         followFolders();
 

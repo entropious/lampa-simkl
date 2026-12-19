@@ -2298,8 +2298,8 @@
                 if (rejected(data)) return Lampa.Noty.show('Simkl: тайтл не найден');
 
                 invalidate(method, card.id);
-                // Статус перечитываем: «Просмотрено» и «Продолжение следует»
-                // зависят от отмеченных серий. Карточку перерисовываем в любом
+                // Статус перечитываем: Simkl мог поставить не тот, что просили
+                // (фильм из «Смотрю» — сразу «Просмотрено»). Карточку перерисовываем в любом
                 // случае: с входом в CUB кнопка «Избранное» крутится, пока не
                 // придёт state:changed, а CUB на статус без премиума его не шлёт
                 fetchStatus(method, card.id, function () {
@@ -2726,16 +2726,13 @@
         }
     }
 
-    // «Продолжение следует» — сериал в «Смотрю», где отмечено всё вышедшее.
-    // Объявлены ли следующие серии, не важно: у одних сериалов дата новой
-    // серии уже есть, у других нет, а досмотрены одинаково. Закончившийся
-    // досмотренный Simkl сам переносит в «Просмотрено». «Отложено» в Lampa не
-    // бывает — это «Смотрю».
-    function markOf(list, watched, aired) {
+    // «Смотрю» и «Отложено» Simkl — «Смотрю» в Lampa. «Продолжение следует»
+    // по Simkl не рисуем: досмотренный до конца сериал в «Смотрю» — тоже
+    // «Смотрю». В меню этот пункт остаётся и ставит «Смотрю» (FAVORITE_MAP).
+    function markOf(list) {
         if (list === 'completed') return 'viewed';
         if (list === 'dropped') return 'thrown';
         if (list === 'plantowatch') return 'scheduled';
-        if (list === 'watching' && aired && watched >= aired) return 'continued';
         return 'look';
     }
 
@@ -2767,7 +2764,7 @@
         if (!ready()) return;
         if (!status || !status.list) return setMark(method, id, '');
 
-        setMark(method, id, markOf(status.list, status.episodes_watched || 0, status.episodes_aired || 0));
+        setMark(method, id, markOf(status.list));
     }
 
     // Вся библиотека разом: три запроса. Аниме из частей сводится к сериалу,
@@ -2783,10 +2780,8 @@
                 var item = rowEntry(row);
                 if (!item) return null;
 
-                var aired = (row.item.total_episodes_count || 0) - (row.item.not_aired_episodes_count || 0);
-
                 item.status = row.item.status;
-                item.mark = markOf(row.item.status, row.item.watched_episodes_count || 0, aired);
+                item.mark = markOf(row.item.status);
 
                 return item;
             }).filter(Boolean);

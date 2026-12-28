@@ -241,12 +241,189 @@
 
     var Core = window.LampaCore;
 
+    // description подставляется на языке Lampa при запуске (startPlugin)
     var manifest = {
         type: 'other',
         version: '1.0.0',
         name: 'Simkl',
-        description: 'Статус просмотра с simkl.com на карточке фильма и сериала'
+        description: 'Watch status from simkl.com on movie and show cards'
     };
+
+    // --- Язык интерфейса --------------------------------------------------
+
+    var TEXTS = {
+        description: ['Статус просмотра с simkl.com на карточке фильма и сериала', 'Watch status from simkl.com on movie and show cards', 'Starea vizionării de pe simkl.com pe fișa filmului și a serialului'],
+        list_watching: ['Смотрю', 'Watching', 'Urmăresc'],
+        list_plantowatch: ['Буду смотреть', 'Plan to watch', 'De văzut'],
+        list_completed: ['Просмотрено', 'Completed', 'Vizionat'],
+        list_hold: ['Отложено', 'On hold', 'În așteptare'],
+        list_dropped: ['Брошено', 'Dropped', 'Abandonat'],
+        in_list: ['В списке', 'In a list', 'În listă'],
+        type_shows: ['Сериалы', 'TV shows', 'Seriale'],
+        type_anime: ['Аниме', 'Anime', 'Anime'],
+        type_movies: ['Фильмы', 'Movies', 'Filme'],
+        recs_tmdb: ['Рекомендации TMDB', 'TMDB recommendations', 'Recomandări TMDB'],
+        recs_simkl: ['Рекомендации Simkl', 'Simkl recommendations', 'Recomandări Simkl'],
+        no_client_id: ['Simkl: не задан client_id', 'Simkl: client_id is not set', 'Simkl: client_id nu este setat'],
+        pin_open: ['Откройте', 'Open', 'Deschideți'],
+        pin_enter: ['на телефоне или компьютере и введите код', 'on your phone or computer and enter the code', 'pe telefon sau calculator și introduceți codul'],
+        pin_getting: ['Получаем код…', 'Getting the code…', 'Se obține codul…'],
+        pin_title: ['Подключение Simkl', 'Connect Simkl', 'Conectare Simkl'],
+        pin_no_code: ['Simkl не выдал код, попробуйте ещё раз', 'Simkl did not return a code, please try again', 'Simkl nu a trimis un cod, încercați din nou'],
+        pin_direct: ['или сразу: ', 'or go directly to: ', 'sau direct: '],
+        pin_waiting: ['Ждём подтверждения…', 'Waiting for confirmation…', 'Se așteaptă confirmarea…'],
+        pin_expired: ['Код истёк — закройте окно и начните заново', 'The code has expired — close the window and start again', 'Codul a expirat — închideți fereastra și începeți din nou'],
+        pin_bad_client: ['client_id не подходит: нужно приложение AUTH V2', 'Wrong client_id: an AUTH V2 app is required', 'client_id nepotrivit: este necesară o aplicație AUTH V2'],
+        pin_failed: ['Не удалось получить код, проверьте client_id и сеть', 'Could not get a code, check client_id and the network', 'Nu s-a putut obține codul, verificați client_id și rețeaua'],
+        connected_noty: ['Simkl: аккаунт подключён', 'Simkl: account connected', 'Simkl: cont conectat'],
+        episodes_failed: ['Simkl: не удалось получить список серий', 'Simkl: could not load the episode list', 'Simkl: nu s-a putut încărca lista de episoade'],
+        open_failed: ['Не удалось открыть Simkl', 'Could not open Simkl', 'Nu s-a putut deschide Simkl'],
+        not_found_title: ['Simkl: тайтл не найден', 'Simkl: title not found', 'Simkl: titlul nu a fost găsit'],
+        nothing_marked: ['Simkl: ничего не отмечено', 'Simkl: nothing was marked', 'Simkl: nu s-a marcat nimic'],
+        mark_failed: ['Simkl: не удалось отметить', 'Simkl: could not mark as watched', 'Simkl: marcarea nu a reușit'],
+        marked_upto: ['отмечено до {code}', 'marked up to {code}', 'marcat până la {code}'],
+        marked_code: ['отмечено {code}', 'marked {code}', 'marcat {code}'],
+        movie_marked: ['фильм отмечен просмотренным', 'movie marked as watched', 'filmul a fost marcat ca vizionat'],
+        upto_episode: ['Просмотрено по серию', 'Watched up to episode', 'Vizionat până la episodul'],
+        only_this: ['только эта серия', 'only this episode', 'doar acest episod'],
+        will_mark: ['отметится {count}', 'will mark {count}', 'se vor marca {count}'],
+        upto_season: ['Просмотрено по сезон', 'Watched up to season', 'Vizionat până la sezonul'],
+        season_n: ['Сезон {n}', 'Season {n}', 'Sezonul {n}'],
+        mark_episode: ['Отметить серию…', 'Mark an episode…', 'Marchează un episod…'],
+        next_episode: ['следующая — {code}', 'next: {code}', 'următorul: {code}'],
+        mark_season: ['Отметить сезон…', 'Mark a season…', 'Marchează un sezon…'],
+        whole_show: ['Весь сериал просмотрен', 'Whole show watched', 'Tot serialul vizionat'],
+        similar: ['Похожее', 'Similar', 'Similare'],
+        similar_sub: ['рекомендации TMDB и Simkl', 'TMDB and Simkl recommendations', 'recomandări TMDB și Simkl'],
+        open_on_simkl: ['Открыть на Simkl', 'Open on Simkl', 'Deschide pe Simkl'],
+        unmark_movie: ['Убрать отметку о просмотре', 'Remove watched mark', 'Elimină marcajul de vizionat'],
+        movie_watched: ['Фильм просмотрен', 'Movie watched', 'Film vizionat'],
+        unmarked_movie: ['Simkl: отметка о просмотре снята', 'Simkl: watched mark removed', 'Simkl: marcajul vizionat a fost eliminat'],
+        unmark_failed: ['Simkl: не удалось снять отметку', 'Simkl: could not remove the mark', 'Simkl: nu s-a putut elimina marcajul'],
+        set_unwatched: ['Отметить непросмотренной', 'Mark as unwatched', 'Marchează ca nevizionat'],
+        set_watched: ['Отметить просмотренной', 'Mark as watched', 'Marchează ca vizionat'],
+        ts_remove_simkl: ['TorrServer и удалить из Simkl', 'TorrServer and remove from Simkl', 'TorrServer și elimină din Simkl'],
+        ts_and_simkl: ['TorrServer и Simkl', 'TorrServer and Simkl', 'TorrServer și Simkl'],
+        clear_season: ['Снять отметки с {n}-го сезона', 'Clear marks for season {n}', 'Șterge marcajele sezonului {n}'],
+        clear_all: ['Снять отметки со всех серий', 'Clear marks for all episodes', 'Șterge marcajele tuturor episoadelor'],
+        ts_no_answer: ['TorrServer не ответил', 'TorrServer did not respond', 'TorrServer nu a răspuns'],
+        season_cleared: ['Отметки {n}-го сезона сняты', 'Season {n} marks cleared', 'Marcajele sezonului {n} au fost șterse'],
+        torrent_episodes: ['серии раздачи', 'torrent episodes', 'episoadele din torrent'],
+        mark_removed: ['Simkl: {what} — отметка снята', 'Simkl: {what} — mark removed', 'Simkl: {what} — marcaj eliminat'],
+        status_failed: ['Simkl: не удалось изменить статус', 'Simkl: could not change the status', 'Simkl: nu s-a putut schimba starea'],
+        removed_lists: ['Simkl: убрано из списков', 'Simkl: removed from lists', 'Simkl: eliminat din liste'],
+        not_connected_noty: ['Simkl: аккаунт не подключён', 'Simkl: account not connected', 'Simkl: cont neconectat'],
+        nothing_to_export: ['Simkl: в «Избранном» нечего выгружать', 'Simkl: nothing to export from Favorites', 'Simkl: nimic de exportat din Favorite'],
+        all_exported: ['Simkl: всё из «Избранного» уже там', 'Simkl: everything from Favorites is already there', 'Simkl: totul din Favorite este deja acolo'],
+        exported: ['из «Избранного» выгружено {n}', 'exported from Favorites: {n}', 'exportate din Favorite: {n}'],
+        export_lost: ['не найдено в Simkl {n}', 'not found on Simkl: {n}', 'negăsite pe Simkl: {n}'],
+        export_repaired: ['снова отмечено просмотренными {n}', 'marked as watched again: {n}', 'marcate din nou ca vizionate: {n}'],
+        lists_failed: ['Simkl: не удалось получить списки Simkl', 'Simkl: could not load your Simkl lists', 'Simkl: nu s-au putut încărca listele Simkl'],
+        no_sequels: ['Simkl: новых продолжений аниме нет', 'Simkl: no new anime sequels', 'Simkl: nu există continuări anime noi'],
+        sequels_added: ['Simkl: продолжения аниме добавлены в «Смотрю» — {n}', 'Simkl: anime sequels added to Watching: {n}', 'Simkl: continuări anime adăugate în „Urmăresc”: {n}'],
+        sequels_failed: ['Simkl: не удалось добавить продолжения аниме', 'Simkl: could not add anime sequels', 'Simkl: nu s-au putut adăuga continuările anime'],
+        remove_q: ['Убрать из Simkl?', 'Remove from Simkl?', 'Eliminați din Simkl?'],
+        remove: ['Убрать', 'Remove', 'Elimină'],
+        remove_warn: ['Отметки просмотренных серий тоже сотрутся', 'Watched episode marks will be erased too', 'Se vor șterge și marcajele episoadelor vizionate'],
+        cancel: ['Отмена', 'Cancel', 'Anulare'],
+        remove_failed: ['Simkl: не удалось убрать', 'Simkl: could not remove', 'Simkl: eliminarea nu a reușit'],
+        comments: ['Комментарии', 'Comments', 'Comentarii'],
+        ms_searching: ['MyShows: ищем сериал…', 'MyShows: searching for the show…', 'MyShows: se caută serialul…'],
+        ms_no_episodes: ['MyShows: у сериала нет серий', 'MyShows: the show has no episodes', 'MyShows: serialul nu are episoade'],
+        about_show: ['О сериале', 'About the show', 'Despre serial'],
+        pilot_best: ['лучшие комментарии к пилоту — {count}', 'top comments on the pilot: {count}', 'cele mai bune comentarii la pilot: {count}'],
+        ms_title: ['Комментарии MyShows', 'MyShows comments', 'Comentarii MyShows'],
+        about_suffix: ['о сериале', 'about the show', 'despre serial'],
+        season_recap: ['Итоги сезона', 'Season recap', 'Bilanțul sezonului'],
+        season_low: ['сезон {n}', 'season {n}', 'sezonul {n}'],
+        ms_show_failed: ['MyShows: не удалось получить сериал', 'MyShows: could not load the show', 'MyShows: serialul nu a putut fi încărcat'],
+        ms_not_found: ['MyShows: сериал не найден', 'MyShows: show not found', 'MyShows: serialul nu a fost găsit'],
+        ms_loading: ['MyShows: загружаем комментарии…', 'MyShows: loading comments…', 'MyShows: se încarcă comentariile…'],
+        load_failed: ['не удалось загрузить', 'could not load', 'nu s-a putut încărca'],
+        no_comments: ['комментариев нет', 'no comments', 'niciun comentariu'],
+        anonymous: ['аноним', 'anonymous', 'anonim'],
+        fav_viewed: ['Просмотрено', 'Viewed', 'Vizionate'],
+        fav_thrown: ['Брошено', 'Dropped', 'Abandonate'],
+        fav_look: ['Смотрю', 'Watching', 'Urmăresc'],
+        fav_wath: ['Позже', 'Later', 'Mai târziu'],
+        fav_book: ['Закладки', 'Bookmarks', 'Semne de carte'],
+        not_tmdb: ['не из TMDB', 'not from TMDB', 'nu este din TMDB'],
+        on_simkl: ['в Simkl: {list}', 'on Simkl: {list}', 'în Simkl: {list}'],
+        simkl_unknown: ['Simkl такого не знает', 'unknown to Simkl', 'necunoscut pe Simkl'],
+        not_on_simkl: ['нет в Simkl', 'not on Simkl', 'nu este pe Simkl'],
+        similar_to: ['Похожее на «{title}»', 'Similar to “{title}”', 'Similare cu „{title}”'],
+        like: ['как {name}', 'like {name}', 'ca {name}'],
+        quoted: ['«{title}»', '“{title}”', '„{title}”'],
+        archive: ['Просмотрено и брошено', 'Completed and dropped', 'Vizionate și abandonate'],
+        continue: ['Продолжить просмотр', 'Continue watching', 'Continuă vizionarea'],
+        mismatch: ['Не совпадает с Simkl', 'Differs from Simkl', 'Diferă de Simkl'],
+        progress: ['{watched} из {total}', '{watched} of {total}', '{watched} din {total}'],
+        st_no_client: ['Не задан client_id', 'client_id is not set', 'client_id nu este setat'],
+        st_connected: ['Подключён', 'Connected', 'Conectat'],
+        st_disconnected: ['Не подключён', 'Not connected', 'Neconectat'],
+        set_account: ['Аккаунт Simkl', 'Simkl account', 'Cont Simkl'],
+        set_account_d: ['Подключение по коду на simkl.com/pin', 'Connect with a code at simkl.com/pin', 'Conectare cu un cod pe simkl.com/pin'],
+        disconnected_noty: ['Simkl: аккаунт отключён', 'Simkl: account disconnected', 'Simkl: cont deconectat'],
+        set_line: ['Статус под постером', 'Status under the poster', 'Starea sub poster'],
+        set_line_d: ['Строка со списком, прогрессом по сериям и датой', 'A line with the list, episode progress and date', 'Un rând cu lista, progresul episoadelor și data'],
+        set_button: ['Кнопка Simkl', 'Simkl button', 'Butonul Simkl'],
+        set_button_d: ['Кнопка в ряду под постером: отметки о просмотре', 'Button in the row under the poster: watched marks', 'Buton în rândul de sub poster: marcaje de vizionare'],
+        set_comments: ['Кнопка «Комментарии»', '“Comments” button', 'Butonul „Comentarii”'],
+        set_comments_d: ['У сериалов: лучшие комментарии MyShows к сериям выбранного сезона', 'For shows: top MyShows comments (in Russian) on episodes of the chosen season', 'La seriale: cele mai bune comentarii MyShows (în rusă) la episoadele sezonului ales'],
+        set_sync: ['Синхронизировать с Simkl', 'Sync with Simkl', 'Sincronizare cu Simkl'],
+        set_sync_d: ['Выгрузить «Избранное», чего в Simkl ещё нет, и добавить в «Смотрю» продолжения досмотренных аниме. Само — раз в сутки', 'Export Favorites missing from Simkl and add sequels of finished anime to Watching. Runs automatically once a day', 'Exportă din Favorite ce lipsește în Simkl și adaugă în „Urmăresc” continuările anime-urilor terminate. Rulează automat o dată pe zi'],
+        set_automark: ['Отмечать просмотренное', 'Mark as watched automatically', 'Marcare automată ca vizionat'],
+        set_automark_d: ['Во встроенном плеере — когда просмотрено больше 90%, во внешнем — сразу при открытии', 'Built-in player: after more than 90% is watched; external player: as soon as it opens', 'Player încorporat: după ce s-a vizionat peste 90%; player extern: imediat ce se deschide']
+    };
+
+    var PLURALS = {
+        episode: [['серия', 'серии', 'серий'], ['episode', 'episodes'], ['episod', 'episoade', 'de episoade']],
+
+        episode_of: [['серии', 'серий', 'серий'], ['episode', 'episodes'], ['episod', 'episoade', 'de episoade']],
+        comment: [['комментарий', 'комментария', 'комментариев'], ['comment', 'comments'], ['comentariu', 'comentarii', 'de comentarii']]
+    };
+
+    var LANGS = ['ru', 'en', 'ro'];
+
+    function uiLang() {
+        var code = String(Lampa.Storage.get('language', 'ru') || 'ru');
+
+        if (code === 'ro') return 'ro';
+        if (code === 'ru' || code === 'uk' || code === 'be') return 'ru';
+        return 'en';
+    }
+
+    function t(key, params) {
+        var row = TEXTS[key];
+        if (!row) return key;
+
+        var text = row[LANGS.indexOf(uiLang())];
+
+        return params ? text.replace(/\{(\w+)\}/g, function (match, name) {
+            return name in params ? params[name] : match;
+        }) : text;
+    }
+
+    function plural(count, kind) {
+        var lang = uiLang();
+        var forms = PLURALS[kind][LANGS.indexOf(lang)];
+        var n = count % 100;
+        var index;
+
+        if (lang !== 'ru') index = count === 1 ? 0 : 1;
+        else if (n > 10 && n < 20) index = 2;
+        else if (n % 10 === 1) index = 0;
+        else if (n % 10 > 1 && n % 10 < 5) index = 1;
+        else index = 2;
+
+        if (lang === 'ro' && count >= 20) index = 2;
+
+        return count + ' ' + forms[index];
+    }
+
+    function listName(status) {
+        return t('list_' + status);
+    }
 
     // Своё приложение регистрируется на https://simkl.com/settings/developer/.
     // Нужен ключ приложения AUTH V2: device-флоу отвечает на ключ старого
@@ -267,13 +444,6 @@
 
     // CORS на api.simkl.com открыт, так что ходим напрямую — прокси, без
     // которого не живёт интеграция с Trakt, здесь не нужен.
-    var LISTS = {
-        watching: 'Смотрю',
-        plantowatch: 'Буду смотреть',
-        completed: 'Просмотрено',
-        hold: 'Отложено',
-        dropped: 'Брошено'
-    };
 
     // Категории родного «Избранного» и их пара в Simkl. «Нравится» и история
     // остаются чисто локальными: у Simkl нет статуса, который значил бы то же
@@ -305,9 +475,9 @@
     // у самого Simkl.
     // Фильмы ниже сериалов и аниме — и в рядах, и в плитках
     var LIBRARY_TYPES = [
-        { type: 'shows', title: 'Сериалы' },
-        { type: 'anime', title: 'Аниме' },
-        { type: 'movies', title: 'Фильмы' }
+        { type: 'shows', title: 'type_shows' },
+        { type: 'anime', title: 'type_anime' },
+        { type: 'movies', title: 'type_movies' }
     ];
 
     // У фильма нет «Смотрю» и «Отложено»: он смотрится целиком
@@ -320,8 +490,8 @@
     var ARCHIVE_STATUSES = ['completed', 'dropped'];
 
     var PANEL_RECS = [
-        { url: 'recs_tmdb', title: 'Рекомендации TMDB' },
-        { url: 'recs_simkl', title: 'Рекомендации Simkl' }
+        { url: 'recs_tmdb', title: 'recs_tmdb' },
+        { url: 'recs_simkl', title: 'recs_simkl' }
     ];
 
     var TOKEN_KEY = 'simkl_token';
@@ -603,17 +773,17 @@
     // подтверждает его на simkl.com/pin с телефона, а мы всё это время
     // опрашиваем Simkl и получаем токен уже без участия пульта.
     function startPinAuth(onSuccess) {
-        if (!configured()) return Lampa.Noty.show('Simkl: не задан client_id');
+        if (!configured()) return Lampa.Noty.show(t('no_client_id'));
 
         var back = Lampa.Controller.enabled().name;
         var closed = false;
 
         var html = $(
             '<div class="simkl-pin">' +
-            '<div class="simkl-pin__hint">Откройте <b>simkl.com/pin</b> на телефоне или компьютере и введите код</div>' +
+            '<div class="simkl-pin__hint">' + t('pin_open') + ' <b>simkl.com/pin</b> ' + t('pin_enter') + '</div>' +
             '<div class="simkl-pin__code">…</div>' +
             '<div class="simkl-pin__link"></div>' +
-            '<div class="simkl-pin__state">Получаем код…</div>' +
+            '<div class="simkl-pin__state">' + t('pin_getting') + '</div>' +
             '</div>'
         );
 
@@ -628,7 +798,7 @@
         }
 
         Lampa.Modal.open({
-            title: 'Подключение Simkl',
+            title: t('pin_title'),
             html: html,
             size: 'medium',
             onBack: close
@@ -642,7 +812,7 @@
                 if (closed) return;
 
                 if (!data || !data.user_code) {
-                    return state('Simkl не выдал код, попробуйте ещё раз');
+                    return state(t('pin_no_code'));
                 }
 
                 // Код показываем ровно как пришёл, вместе с дефисом: он часть
@@ -652,12 +822,12 @@
 
                 if (data.verification_uri_complete) {
                     html.find('.simkl-pin__link')
-                        .append($('<span>или сразу: </span>'))
+                        .append($('<span></span>').text(t('pin_direct')))
                         .append($('<a target="_blank"></a>')
                             .attr('href', data.verification_uri_complete)
                             .text(data.verification_uri_complete));
                 }
-                state('Ждём подтверждения…');
+                state(t('pin_waiting'));
 
                 var deadline = Date.now() + (data.expires_in || 900) * 1000;
                 var interval = Math.max(data.interval || 5, 5) * 1000;
@@ -669,7 +839,7 @@
                     // самого конца приходит authorization_pending. Свой срок
                     // здесь единственное, что завершает цикл.
                     if (Date.now() > deadline) {
-                        return state('Код истёк — закройте окно и начните заново');
+                        return state(t('pin_expired'));
                     }
 
                     api({
@@ -687,7 +857,7 @@
                                 saveTokens(answer);
                                 clearCache();
                                 close();
-                                Lampa.Noty.show('Simkl: аккаунт подключён');
+                                Lampa.Noty.show(t('connected_noty'));
                                 if (onSuccess) onSuccess();
                                 setTimeout(function () {
                                     exportFavorites(false, function () { syncSequels(false); });
@@ -703,12 +873,12 @@
                             var error = answer && answer.error;
 
                             if (error === 'expired_token') {
-                                return state('Код истёк — закройте окно и начните заново');
+                                return state(t('pin_expired'));
                             }
 
                             // Чужой или V1-ключ: опрос этого не исправит
                             if (error === 'invalid_client') {
-                                return state('client_id не подходит: нужно приложение AUTH V2');
+                                return state(t('pin_bad_client'));
                             }
 
                             // Опрос слишком частый. Ждать обязательно: неудачная
@@ -727,10 +897,10 @@
                 // Ключ старого приложения сюда не пускают, и это самая
                 // вероятная причина отказа при первой настройке.
                 if (answer && answer.error === 'invalid_client') {
-                    return state('client_id не подходит: нужно приложение AUTH V2');
+                    return state(t('pin_bad_client'));
                 }
 
-                state('Не удалось получить код, проверьте client_id и сеть');
+                state(t('pin_failed'));
             }
         });
     }
@@ -821,7 +991,7 @@
                 });
             },
             onFail: function () {
-                Lampa.Noty.show('Simkl: не удалось получить список серий');
+                Lampa.Noty.show(t('episodes_failed'));
             }
         });
     }
@@ -836,12 +1006,6 @@
         // так что собранные разделы после любой записи уже неверны
         entries_cache = {};
         library_cache = null;
-    }
-
-    // «из 8 серий», но «из 21 серии» — после числительного идёт родительный,
-    // и у единицы он отличается.
-    function episodeWord(count) {
-        return count % 10 === 1 && count % 100 !== 11 ? 'серии' : 'серий';
     }
 
     // toLocaleDateString на части телевизоров отдаёт американский формат
@@ -860,13 +1024,13 @@
     }
 
     function statusParts(status, method) {
-        var parts = [LISTS[status.list] || 'В списке'];
+        var parts = [status.list ? listName(status.list) : t('in_list')];
 
         if (method === 'tv' && typeof status.episodes_watched === 'number') {
             var total = status.episodes_aired || status.episodes_total;
 
             if (total) {
-                parts.push(status.episodes_watched + ' из ' + total + ' ' + episodeWord(total));
+                parts.push(t('progress', { watched: status.episodes_watched, total: plural(total, 'episode_of') }));
             }
         }
 
@@ -916,7 +1080,7 @@
             button.find('svg').replaceWith(BUTTON_ICONS[state]);
         }
 
-        button.find('span').text(status ? (LISTS[status.list] || 'В списке') : 'Simkl');
+        button.find('span').text(status ? (status.list ? listName(status.list) : t('in_list')) : 'Simkl');
     }
 
     function refresh(ctx) {
@@ -1248,7 +1412,7 @@
         var url = withParams('/redirect?to=Simkl&tmdb=' + encodeURIComponent(ctx.card.id) +
             '&type=' + (ctx.method === 'tv' ? 'tv' : 'movie'));
 
-        if (!window.open(url, '_blank')) Lampa.Noty.show('Не удалось открыть Simkl');
+        if (!window.open(url, '_blank')) Lampa.Noty.show(t('open_failed'));
     }
 
     // Simkl отвечает успехом и тогда, когда не нашёл тайтл, так что ответ
@@ -1281,11 +1445,11 @@
             onDone: function (data) {
                 if (rejected(data)) {
                     redrawMarks(card);
-                    return Lampa.Noty.show('Simkl: тайтл не найден');
+                    return Lampa.Noty.show(t('not_found_title'));
                 }
 
                 if (expects_episodes && !(data && data.added && data.added.episodes)) {
-                    return Lampa.Noty.show('Simkl: ничего не отмечено');
+                    return Lampa.Noty.show(t('nothing_marked'));
                 }
 
                 invalidate(ctx.method, ctx.card.id);
@@ -1293,7 +1457,7 @@
                 refresh(ctx);
             },
             onFail: function () {
-                Lampa.Noty.show('Simkl: не удалось отметить');
+                Lampa.Noty.show(t('mark_failed'));
             }
         });
     }
@@ -1329,16 +1493,6 @@
         return list;
     }
 
-    function episodesNominative(count) {
-        var n = count % 100;
-        var n1 = n % 10;
-
-        if (n > 10 && n < 20) return 'серий';
-        if (n1 === 1) return 'серия';
-        if (n1 > 1 && n1 < 5) return 'серии';
-        return 'серий';
-    }
-
     // Выбранная серия отмечается вместе со всеми непросмотренными до неё:
     // досмотрел до S02E05 — значит, и всё раньше тоже. Уже отмеченные повторно
     // не шлём, иначе Simkl засчитал бы их пересмотром.
@@ -1349,8 +1503,8 @@
     function markUpTo(ctx, unwatched, index) {
         var chosen = unwatched.slice(0, index + 1);
         var count = index + 1;
-        var text = 'отмечено до ' + episodeCode(unwatched[index]) +
-            (count > 1 ? ' (' + count + ' ' + episodesNominative(count) + ')' : '');
+        var text = t('marked_upto', { code: episodeCode(unwatched[index]) }) +
+            (count > 1 ? ' (' + plural(count, 'episode') + ')' : '');
 
         var groups = {};
         var order = [];
@@ -1383,7 +1537,7 @@
 
     function openUnwatchedMenu(ctx, unwatched, back) {
         Lampa.Select.show({
-            title: 'Просмотрено по серию',
+            title: t('upto_episode'),
             items: unwatched.map(function (place, index) {
                 var count = index + 1;
 
@@ -1392,8 +1546,8 @@
                     // Сразу видно, сколько уйдёт одним нажатием: промах на
                     // пульте иначе незаметно отметил бы полсезона
                     subtitle: count === 1
-                        ? 'только эта серия'
-                        : 'отметится ' + count + ' ' + episodesNominative(count),
+                        ? t('only_this')
+                        : t('will_mark', { count: plural(count, 'episode') }),
                     index: index
                 };
             }),
@@ -1419,13 +1573,13 @@
         var seasons = Object.keys(last_index).map(Number).sort(function (a, b) { return a - b; });
 
         Lampa.Select.show({
-            title: 'Просмотрено по сезон',
+            title: t('upto_season'),
             items: seasons.map(function (number) {
                 var count = last_index[number] + 1;
 
                 return {
-                    title: 'Сезон ' + number,
-                    subtitle: 'отметится ' + count + ' ' + episodesNominative(count),
+                    title: t('season_n', { n: number }),
+                    subtitle: t('will_mark', { count: plural(count, 'episode') }),
                     index: last_index[number]
                 };
             }),
@@ -1438,7 +1592,7 @@
     }
 
     function openEpisodeMenu(ctx) {
-        if (!configured()) return Lampa.Noty.show('Simkl: не задан client_id');
+        if (!configured()) return Lampa.Noty.show(t('no_client_id'));
         // После подключения только обновляем карточку. Открывать меню сразу
         // нельзя: оно перехватывает фокус в момент, когда человек ещё дожимает
         // подтверждение на телефоне, и случайный Enter молча отправляет в
@@ -1457,20 +1611,20 @@
             // вышедшие и ещё не просмотренные серии
             if (unwatched.length) {
                 items.push({
-                    title: 'Отметить серию…',
-                    subtitle: 'следующая — ' + episodeCode(unwatched[0]),
+                    title: t('mark_episode'),
+                    subtitle: t('next_episode', { code: episodeCode(unwatched[0]) }),
                     episodes: true
                 });
-                items.push({ title: 'Отметить сезон…', seasons: true });
+                items.push({ title: t('mark_season'), seasons: true });
             }
 
             // Весь сериал — это все вышедшие непросмотренные серии поштучно.
             // status: completed отметил бы заново и уже просмотренные, а
             // повторный просмотр засчитывать нельзя. Нечего отмечать — нет и
             // пункта.
-            if (unwatched.length) items.push({ title: 'Весь сериал просмотрен', whole: true });
-            items.push({ title: 'Похожее', subtitle: 'рекомендации TMDB и Simkl', similar: true });
-            items.push({ title: 'Открыть на Simkl', open: true });
+            if (unwatched.length) items.push({ title: t('whole_show'), whole: true });
+            items.push({ title: t('similar'), subtitle: t('similar_sub'), similar: true });
+            items.push({ title: t('open_on_simkl'), open: true });
 
             Lampa.Select.show({
                 title: 'Simkl',
@@ -1496,7 +1650,7 @@
     // У фильма выбирать нечего, кроме «посмотрел или нет», но делать это через
     // «Избранное» неочевидно — поэтому кнопка та же, что у сериала.
     function openMovieMenu(ctx) {
-        if (!configured()) return Lampa.Noty.show('Simkl: не задан client_id');
+        if (!configured()) return Lampa.Noty.show(t('no_client_id'));
         if (!token()) return startPinAuth(function () { refresh(ctx); });
 
         var back = Lampa.Controller.enabled().name;
@@ -1505,11 +1659,11 @@
             var watched = movieWatched(status);
             var items = [];
 
-            if (watched) items.push({ title: 'Убрать отметку о просмотре', unmark: true });
-            else items.push({ title: 'Фильм просмотрен', mark: true });
+            if (watched) items.push({ title: t('unmark_movie'), unmark: true });
+            else items.push({ title: t('movie_watched'), mark: true });
 
-            items.push({ title: 'Похожее', subtitle: 'рекомендации TMDB и Simkl', similar: true });
-            items.push({ title: 'Открыть на Simkl', open: true });
+            items.push({ title: t('similar'), subtitle: t('similar_sub'), similar: true });
+            items.push({ title: t('open_on_simkl'), open: true });
 
             Lampa.Select.show({
                 title: 'Simkl',
@@ -1519,7 +1673,7 @@
 
                     if (chosen.open) return openOnSimkl(ctx);
                     if (chosen.similar) return openSimilar(ctx);
-                    if (chosen.mark) return sendHistory(ctx, null, 'фильм отмечен просмотренным');
+                    if (chosen.mark) return sendHistory(ctx, null, t('movie_marked'));
                     if (chosen.unmark) unmarkMovie(ctx);
                 },
                 onBack: function () { Lampa.Controller.toggle(back); }
@@ -1542,11 +1696,11 @@
             body: mediaBody(ctx.card, ctx.method, null),
             onDone: function () {
                 invalidate(ctx.method, ctx.card.id);
-                Lampa.Noty.show('Simkl: отметка о просмотре снята');
+                Lampa.Noty.show(t('unmarked_movie'));
                 refresh(ctx);
             },
             onFail: function () {
-                Lampa.Noty.show('Simkl: не удалось снять отметку');
+                Lampa.Noty.show(t('unmark_failed'));
             }
         });
     }
@@ -1950,8 +2104,8 @@
             var simkl = ready() && list.card && place;
 
             e.menu.push({
-                title: on ? 'Отметить непросмотренной' : 'Отметить просмотренной',
-                subtitle: simkl ? (on ? 'TorrServer и удалить из Simkl' : 'TorrServer и Simkl') : 'TorrServer',
+                title: on ? t('set_unwatched') : t('set_watched'),
+                subtitle: simkl ? (on ? t('ts_remove_simkl') : t('ts_and_simkl')) : 'TorrServer',
                 simkl_action: function () {
                     setTorrentFile(hash, list, element.id, !on);
                 }
@@ -1960,8 +2114,8 @@
             if (list.method === 'tv' && place && place.season) {
                 var season_no = place.season;
                 e.menu.push({
-                    title: 'Снять отметки с ' + season_no + '-го сезона',
-                    subtitle: simkl ? 'TorrServer и удалить из Simkl' : 'TorrServer',
+                    title: t('clear_season', { n: season_no }),
+                    subtitle: simkl ? t('ts_remove_simkl') : 'TorrServer',
                     simkl_action: function () {
                         clearTorrentSeason(hash, list, season_no);
                     }
@@ -1970,8 +2124,8 @@
 
             if (list.viewed && Object.keys(list.viewed).length) {
                 e.menu.push({
-                    title: 'Снять отметки со всех серий',
-                    subtitle: ready() && list.card ? 'TorrServer и удалить из Simkl' : 'TorrServer',
+                    title: t('clear_all'),
+                    subtitle: ready() && list.card ? t('ts_remove_simkl') : 'TorrServer',
                     simkl_action: function () {
                         clearTorrentFiles(hash, list);
                     }
@@ -2007,7 +2161,7 @@
             sessionFile(hash, index, on);
             torrentViewedChanged(hash, index, on);
         }, function () {
-            Lampa.Noty.show('TorrServer не ответил');
+            Lampa.Noty.show(t('ts_no_answer'));
         }, true);
 
         var place = list.files[index];
@@ -2028,7 +2182,7 @@
                 torrentViewedChanged(hash, index, false);
             });
         }, function () {
-            Lampa.Noty.show('TorrServer не ответил');
+            Lampa.Noty.show(t('ts_no_answer'));
         }, true);
 
         if (!ready() || !list.card) return;
@@ -2057,9 +2211,9 @@
                 if (list.viewed) delete list.viewed[index];
                 sessionFile(hash, index, false);
                 torrentViewedChanged(hash, index, false);
-                if (!--left && !failed) Lampa.Noty.show('Отметки ' + season + '-го сезона сняты');
+                if (!--left && !failed) Lampa.Noty.show(t('season_cleared', { n: season }));
             }, function () {
-                if (!failed) Lampa.Noty.show('TorrServer не ответил');
+                if (!failed) Lampa.Noty.show(t('ts_no_answer'));
                 failed = true;
             }, true);
         });
@@ -2115,7 +2269,7 @@
 
             if (!season_list.length && !anime.length) return;
 
-            var text = places.length === 1 ? episodeCode(places[0]) : 'серии раздачи';
+            var text = places.length === 1 ? episodeCode(places[0]) : t('torrent_episodes');
 
             api({
                 path: '/sync/history/remove',
@@ -2124,11 +2278,11 @@
                 body: body,
                 onDone: function () {
                     invalidate('tv', entry.card.id);
-                    Lampa.Noty.show('Simkl: ' + text + ' — отметка снята');
+                    Lampa.Noty.show(t('mark_removed', { what: text }));
                     refresh(ctx);
                 },
                 onFail: function () {
-                    Lampa.Noty.show('Simkl: не удалось снять отметку');
+                    Lampa.Noty.show(t('unmark_failed'));
                 }
             });
         });
@@ -2204,7 +2358,7 @@
 
             return fetchStatus('movie', entry.card.id, function (status) {
                 if (movieWatched(status)) return;
-                sendHistory(ctx, null, 'фильм отмечен просмотренным');
+                sendHistory(ctx, null, t('movie_marked'));
             });
         }
 
@@ -2226,14 +2380,14 @@
             if (place && place.watched) return;
 
             if (place && place.part) {
-                return sendHistory(ctx, null, 'отмечено ' + code, {
+                return sendHistory(ctx, null, t('marked_code', { code: code }), {
                     anime: [{ ids: { simkl: place.part }, episodes: [{ number: place.local }] }]
                 });
             }
 
             sendHistory(ctx, {
                 seasons: [{ number: entry.season, episodes: [{ number: entry.episode }] }]
-            }, 'отмечено ' + code);
+            }, t('marked_code', { code: code }));
         });
     }
 
@@ -2295,7 +2449,7 @@
             auth: true,
             body: mediaBody(card, method, { to: list }),
             onDone: function (data) {
-                if (rejected(data)) return Lampa.Noty.show('Simkl: тайтл не найден');
+                if (rejected(data)) return Lampa.Noty.show(t('not_found_title'));
 
                 invalidate(method, card.id);
                 // Статус перечитываем: Simkl мог поставить не тот, что просили
@@ -2308,11 +2462,11 @@
                     var current = Core.currentCard();
                     if (current && String(current.card.id) === String(card.id)) refresh(current);
                 });
-                Lampa.Noty.show('Simkl: ' + LISTS[list]);
+                Lampa.Noty.show('Simkl: ' + listName(list));
             },
             onFail: function () {
                 redrawMarks(card);
-                Lampa.Noty.show('Simkl: не удалось изменить статус');
+                Lampa.Noty.show(t('status_failed'));
             }
         });
     }
@@ -2334,7 +2488,7 @@
                 body: mediaBody(card, method, null),
                 onDone: function () {
                     invalidate(method, card.id);
-                    Lampa.Noty.show('Simkl: убрано из списков');
+                    Lampa.Noty.show(t('removed_lists'));
                 }
             });
         });
@@ -2400,14 +2554,14 @@
         var finish = after || function () {};
 
         if (!ready()) {
-            if (manual) Lampa.Noty.show('Simkl: аккаунт не подключён');
+            if (manual) Lampa.Noty.show(t('not_connected_noty'));
             return finish();
         }
 
         var cards = favoriteCards();
 
         if (!cards.length) {
-            if (manual) Lampa.Noty.show('Simkl: в «Избранном» нечего выгружать');
+            if (manual) Lampa.Noty.show(t('nothing_to_export'));
             return finish();
         }
 
@@ -2445,7 +2599,7 @@
             Lampa.Storage.set(NOT_FOUND_KEY, lost_before);
 
             if (!missing.length && !repair.length) {
-                if (manual) Lampa.Noty.show('Simkl: всё из «Избранного» уже там');
+                if (manual) Lampa.Noty.show(t('all_exported'));
                 return finish();
             }
 
@@ -2475,16 +2629,16 @@
                     clearCache();
 
                     var text = [];
-                    if (added || manual) text.push('из «Избранного» выгружено ' + added);
-                    if (lost) text.push('не найдено в Simkl ' + lost);
-                    if (repaired) text.push('снова отмечено просмотренными ' + repaired);
+                    if (added || manual) text.push(t('exported', { n: added }));
+                    if (lost) text.push(t('export_lost', { n: lost }));
+                    if (repaired) text.push(t('export_repaired', { n: repaired }));
 
                     if (text.length) Lampa.Noty.show('Simkl: ' + text.join(', '));
                     finish();
                 });
             });
         }, function () {
-            if (manual) Lampa.Noty.show('Simkl: не удалось получить списки Simkl');
+            if (manual) Lampa.Noty.show(t('lists_failed'));
             finish();
         });
     }
@@ -2623,7 +2777,7 @@
             }, function () {
                 if (!send.length) {
                     Lampa.Storage.set(SEQUELS_KEY, []);
-                    if (manual) Lampa.Noty.show('Simkl: новых продолжений аниме нет');
+                    if (manual) Lampa.Noty.show(t('no_sequels'));
                     return finish(0);
                 }
 
@@ -2641,17 +2795,17 @@
                         library_cache = null;
                         clearCache();
 
-                        Lampa.Noty.show('Simkl: продолжения аниме добавлены в «Смотрю» — ' + send.length);
+                        Lampa.Noty.show(t('sequels_added', { n: send.length }));
                         finish(send.length);
                     },
                     onFail: function () {
-                        if (manual) Lampa.Noty.show('Simkl: не удалось добавить продолжения аниме');
+                        if (manual) Lampa.Noty.show(t('sequels_failed'));
                         finish(0);
                     }
                 });
             });
         }, function () {
-            if (manual) Lampa.Noty.show('Simkl: не удалось получить списки Simkl');
+            if (manual) Lampa.Noty.show(t('lists_failed'));
             finish(0);
         });
     }
@@ -2900,14 +3054,14 @@
         }
 
         Lampa.Select.show({
-            title: 'Убрать из Simkl?',
+            title: t('remove_q'),
             items: [
                 {
-                    title: 'Убрать',
-                    subtitle: mark === 'scheduled' ? Core.cardTitle(card) : 'Отметки просмотренных серий тоже сотрутся',
+                    title: t('remove'),
+                    subtitle: mark === 'scheduled' ? Core.cardTitle(card) : t('remove_warn'),
                     remove: true
                 },
-                { title: 'Отмена' }
+                { title: t('cancel') }
             ],
             onBack: back,
             onSelect: function (item) {
@@ -2934,10 +3088,10 @@
                             if (current && String(current.card.id) === String(card.id)) refresh(current);
                         });
 
-                        Lampa.Noty.show('Simkl: убрано из списков');
+                        Lampa.Noty.show(t('removed_lists'));
                     },
                     onFail: function () {
-                        Lampa.Noty.show('Simkl: не удалось убрать');
+                        Lampa.Noty.show(t('remove_failed'));
                     }
                 });
             }
@@ -2985,7 +3139,7 @@
             Core.cardButton(ctx, {
                 className: 'simkl-comments-button',
                 icon: COMMENTS_ICON,
-                title: 'Комментарии',
+                title: t('comments'),
                 after: '.simkl-status-button',
                 onEnter: function () { openComments(ctx); }
             });
@@ -3069,20 +3223,10 @@
         });
     }
 
-    function commentsWord(count) {
-        var n = count % 100;
-        var n1 = n % 10;
-
-        if (n > 10 && n < 20) return 'комментариев';
-        if (n1 === 1) return 'комментарий';
-        if (n1 > 1 && n1 < 5) return 'комментария';
-        return 'комментариев';
-    }
-
     function openComments(ctx) {
         var back = Lampa.Controller.enabled().name;
 
-        Lampa.Noty.show('MyShows: ищем сериал…');
+        Lampa.Noty.show(t('ms_searching'));
 
         findMyshows(ctx.card, function (id) {
             myshows('shows.GetById', { showId: id, withEpisodes: true }, function (show) {
@@ -3097,7 +3241,7 @@
                 });
 
                 var numbers = Object.keys(seasons).map(Number).sort(function (a, b) { return a - b; });
-                if (!numbers.length) return Lampa.Noty.show('MyShows: у сериала нет серий');
+                if (!numbers.length) return Lampa.Noty.show(t('ms_no_episodes'));
 
                 numbers.forEach(function (number) {
                     seasons[number].episodes.sort(function (a, b) { return a.episodeNumber - b.episodeNumber; });
@@ -3106,9 +3250,9 @@
                 var items = numbers.map(function (number) {
                     var season = seasons[number];
                     return {
-                        title: 'Сезон ' + number,
-                        subtitle: season.episodes.length + ' ' + episodesNominative(season.episodes.length) +
-                            ' · ' + season.comments + ' ' + commentsWord(season.comments),
+                        title: t('season_n', { n: number }),
+                        subtitle: plural(season.episodes.length, 'episode') +
+                            ' · ' + plural(season.comments, 'comment'),
                         number: number
                     };
                 });
@@ -3117,18 +3261,18 @@
 
                 if (pilot && pilot.commentsCount) {
                     items.unshift({
-                        title: 'О сериале',
-                        subtitle: 'лучшие комментарии к пилоту — ' + pilot.commentsCount + ' ' + commentsWord(pilot.commentsCount),
+                        title: t('about_show'),
+                        subtitle: t('pilot_best', { count: plural(pilot.commentsCount, 'comment') }),
                         pilot: true
                     });
                 }
 
                 Lampa.Select.show({
-                    title: 'Комментарии MyShows',
+                    title: t('ms_title'),
                     items: items,
                     onSelect: function (chosen) {
                         if (chosen.pilot) {
-                            return showComments(ctx, Core.cardTitle(ctx.card) + ' · о сериале', numbers[0], [
+                            return showComments(ctx, Core.cardTitle(ctx.card) + ' · ' + t('about_suffix'), numbers[0], [
                                 { episode: pilot, top: PILOT_TOP }
                             ], back);
                         }
@@ -3143,17 +3287,17 @@
                             return { episode: episode, top: COMMENTS_TOP };
                         });
 
-                        if (finale) blocks.unshift({ episode: finale, top: COMMENTS_TOP, label: 'Итоги сезона' });
+                        if (finale) blocks.unshift({ episode: finale, top: COMMENTS_TOP, label: t('season_recap') });
 
-                        showComments(ctx, Core.cardTitle(ctx.card) + ' · сезон ' + chosen.number, chosen.number, blocks, back);
+                        showComments(ctx, Core.cardTitle(ctx.card) + ' · ' + t('season_low', { n: chosen.number }), chosen.number, blocks, back);
                     },
                     onBack: function () { Lampa.Controller.toggle(back); }
                 });
             }, function () {
-                Lampa.Noty.show('MyShows: не удалось получить сериал');
+                Lampa.Noty.show(t('ms_show_failed'));
             });
         }, function () {
-            Lampa.Noty.show('MyShows: сериал не найден');
+            Lampa.Noty.show(t('ms_not_found'));
         });
     }
 
@@ -3193,7 +3337,7 @@
         var waiting = 2;
         var episodes = blocks.map(function (block) { return block.episode; });
 
-        Lampa.Noty.show('MyShows: загружаем комментарии…');
+        Lampa.Noty.show(t('ms_loading'));
 
         // Названия серий у MyShows только латиницей — русские берём у TMDB
         tmdbGet('tv/' + ctx.card.id + '/season/' + number, function (season) {
@@ -3232,13 +3376,13 @@
                 head.text((label ? label + ' · ' : '') + episodeCode({ season: number, episode: episode.episodeNumber }) + ' · ' +
                     (names[episode.episodeNumber] || plainText(episode.title)) + ' ');
                 head.append($('<span class="simkl-comments__count"></span>').text(
-                    (episode.commentsCount || 0) + ' ' + commentsWord(episode.commentsCount || 0)
+                    plural(episode.commentsCount || 0, 'comment')
                 ));
                 html.append(head);
 
                 if (!row.comments.length) {
                     html.append($('<div class="simkl-comments__empty"></div>').text(
-                        row.failed ? 'не удалось загрузить' : 'комментариев нет'
+                        row.failed ? t('load_failed') : t('no_comments')
                     ));
                     return;
                 }
@@ -3248,7 +3392,7 @@
                     var rating = comment.rating || 0;
 
                     item.append($('<div class="simkl-comment__meta"></div>').text(
-                        ((comment.user && comment.user.login) || 'аноним') + ' · ' +
+                        ((comment.user && comment.user.login) || t('anonymous')) + ' · ' +
                         formatDate(comment.createdAt) + ' · ' + (rating > 0 ? '+' : '') + rating
                     ));
                     item.append($('<div class="simkl-comment__text"></div>').text(plainText(comment.comment)));
@@ -3627,7 +3771,7 @@
             // только в карточке TMDB, поэтому подпись собирается, когда та приехала.
             done(rows.map(function (row) {
                 var last = furthestWatched(row.item, row.type === 'anime');
-                var progress = row.watched + ' из ' + row.aired;
+                var progress = t('progress', { watched: row.watched, total: row.aired });
 
                 if (row.type !== 'anime') {
                     return rowEntry(row, function (card) {
@@ -3644,7 +3788,7 @@
 
                     fetchStatus('tv', card.id, function (status) {
                         if (status && status.merged) {
-                            var whole = status.episodes_watched + ' из ' + status.episodes_aired;
+                            var whole = t('progress', { watched: status.episodes_watched, total: status.episodes_aired });
                             return done([status.last_code, whole, date].filter(Boolean).join(' · '));
                         }
 
@@ -3713,14 +3857,6 @@
     // не расхождение, синхронизация идёт из Lampa.
     var LIST_RANK = { watching: 0, hold: 1, plantowatch: 2, completed: 3, dropped: 4 };
 
-    var FAVORITE_TITLES = {
-        viewed: 'Просмотрено',
-        thrown: 'Брошено',
-        look: 'Смотрю',
-        wath: 'Позже',
-        book: 'Закладки'
-    };
-
     function loadMismatches(done, fail) {
         var all = {};
 
@@ -3780,16 +3916,16 @@
                     // Фильм в «Смотрю» Simkl сам переводит в «Просмотрено»
                     if (method === 'movie' && want === 'watching' && found === 'completed') return null;
 
-                    var where = foreign ? 'не из TMDB'
-                        : found ? 'в Simkl: ' + LISTS[found]
-                        : lost[method + ':' + Number(card.id)] ? 'Simkl такого не знает'
-                        : 'нет в Simkl';
+                    var where = foreign ? t('not_tmdb')
+                        : found ? t('on_simkl', { list: listName(found) })
+                        : lost[method + ':' + Number(card.id)] ? t('simkl_unknown')
+                        : t('not_on_simkl');
 
                     return {
                         method: method,
                         tmdb: Number(card.id),
                         card: card,
-                        label: FAVORITE_TITLES[entry.category] + ' → ' + where
+                        label: t('fav_' + entry.category) + ' → ' + where
                     };
                 }).filter(Boolean));
             });
@@ -4091,7 +4227,7 @@
     }
 
     function openSimilar(ctx) {
-        openSection('similar:' + ctx.method + ':' + ctx.card.id, 'Похожее на «' + Core.cardTitle(ctx.card) + '»');
+        openSection('similar:' + ctx.method + ':' + ctx.card.id, t('similar_to', { title: Core.cardTitle(ctx.card) }));
     }
 
     // Не больше workers заданий разом, done — когда отработали все
@@ -4123,10 +4259,10 @@
             tmdbCard('tv', from[0], function (source) {
                 if (!source) return done('');
 
-                var name = '«' + (source.name || source.title || source.original_name) + '»';
+                var name = t('quoted', { title: source.name || source.title || source.original_name });
                 var more = from.length - 1;
 
-                done('как ' + name + (more ? ' +' + more : ''));
+                done(t('like', { name: name }) + (more ? ' +' + more : ''));
             });
         };
     }
@@ -4483,14 +4619,17 @@
                 folders.push({
                     url: 'library:' + group.type + ':' + status,
                     media: 'simkl_' + group.type + '_' + status,
-                    title: group.title + ' · ' + LISTS[status]
+                    title: t(group.title) + ' · ' + listName(status)
                 });
             });
         });
 
         var translations = {};
         folders.forEach(function (folder) {
-            translations['menu_' + folder.media] = { ru: folder.title, en: folder.title, uk: folder.title, be: folder.title };
+            // Подпись уже на нужном языке — отдаём её под языком Lampa, каким бы он ни был
+            var texts = { ru: folder.title, en: folder.title, uk: folder.title, be: folder.title, ro: folder.title };
+            texts[Lampa.Storage.get('language', 'ru')] = folder.title;
+            translations['menu_' + folder.media] = texts;
         });
         Lampa.Lang.add(translations);
 
@@ -4504,7 +4643,7 @@
             tiles = tiles.filter(Boolean);
             if (!tiles.length) return call();
 
-            call({ title: 'Просмотрено и брошено', results: tiles, total_pages: 1 });
+            call({ title: t('archive'), results: tiles, total_pages: 1 });
         }
 
         folders.forEach(function (folder, index) {
@@ -4544,17 +4683,17 @@
     }
 
     function panelParts() {
-        var parts = [panelRow('unfinished', 'Продолжить просмотр')];
+        var parts = [panelRow('unfinished', t('continue'))];
 
         LIBRARY_TYPES.forEach(function (group) {
             ACTIVE_STATUSES[group.type].forEach(function (status) {
-                parts.push(panelRow('library:' + group.type + ':' + status, group.title + ' · ' + LISTS[status]));
+                parts.push(panelRow('library:' + group.type + ':' + status, t(group.title) + ' · ' + listName(status)));
             });
         });
 
-        parts.push(panelRow('mismatch', 'Не совпадает с Simkl'));
+        parts.push(panelRow('mismatch', t('mismatch')));
 
-        PANEL_RECS.forEach(function (row) { parts.push(panelRow(row.url, row.title)); });
+        PANEL_RECS.forEach(function (row) { parts.push(panelRow(row.url, t(row.title))); });
 
         // Просмотренное и брошенное — в самом низу, под рекомендациями
         parts.push(panelFolders);
@@ -4563,7 +4702,7 @@
     }
 
     function openPanel() {
-        if (!configured()) return Lampa.Noty.show('Simkl: не задан client_id');
+        if (!configured()) return Lampa.Noty.show(t('no_client_id'));
 
         // После подключения панель сама не открывается: она перехватила бы
         // фокус, пока человек ещё дожимает подтверждение на телефоне.
@@ -4597,8 +4736,8 @@
     var auth_field = null;
 
     function authLabel() {
-        if (!configured()) return 'Не задан client_id';
-        return token() ? 'Подключён' : 'Не подключён';
+        if (!configured()) return t('st_no_client');
+        return token() ? t('st_connected') : t('st_disconnected');
     }
 
     function updateAuthLabel() {
@@ -4612,19 +4751,19 @@
             component: 'simkl',
             param: { name: 'simkl_auth', type: 'button' },
             field: {
-                name: 'Аккаунт Simkl',
-                description: 'Подключение по коду на simkl.com/pin'
+                name: t('set_account'),
+                description: t('set_account_d')
             },
             onRender: function (item) {
                 auth_field = item;
                 setTimeout(updateAuthLabel, 0);
             },
             onChange: function () {
-                if (!configured()) return Lampa.Noty.show('Simkl: не задан client_id');
+                if (!configured()) return Lampa.Noty.show(t('no_client_id'));
 
                 if (token()) {
                     forgetToken();
-                    Lampa.Noty.show('Simkl: аккаунт отключён');
+                    Lampa.Noty.show(t('disconnected_noty'));
                     updateAuthLabel();
                 } else {
                     startPinAuth(updateAuthLabel);
@@ -4636,8 +4775,8 @@
             component: 'simkl',
             param: { name: LINE_KEY, type: 'trigger', default: true },
             field: {
-                name: 'Статус под постером',
-                description: 'Строка со списком, прогрессом по сериям и датой'
+                name: t('set_line'),
+                description: t('set_line_d')
             }
         });
 
@@ -4645,8 +4784,8 @@
             component: 'simkl',
             param: { name: BUTTON_KEY, type: 'trigger', default: true },
             field: {
-                name: 'Кнопка Simkl',
-                description: 'Кнопка в ряду под постером: отметки о просмотре'
+                name: t('set_button'),
+                description: t('set_button_d')
             }
         });
 
@@ -4654,8 +4793,8 @@
             component: 'simkl',
             param: { name: COMMENTS_KEY, type: 'trigger', default: true },
             field: {
-                name: 'Кнопка «Комментарии»',
-                description: 'У сериалов: лучшие комментарии MyShows к сериям выбранного сезона'
+                name: t('set_comments'),
+                description: t('set_comments_d')
             }
         });
 
@@ -4663,9 +4802,8 @@
             component: 'simkl',
             param: { name: 'simkl_export', type: 'button' },
             field: {
-                name: 'Синхронизировать с Simkl',
-                description: 'Выгрузить «Избранное», чего в Simkl ещё нет, и добавить в «Смотрю» ' +
-                    'продолжения досмотренных аниме. Само — раз в сутки'
+                name: t('set_sync'),
+                description: t('set_sync_d')
             },
             onChange: function () {
                 exportFavorites(true, function () { syncSequels(true); });
@@ -4676,14 +4814,14 @@
             component: 'simkl',
             param: { name: AUTOMARK_KEY, type: 'trigger', default: true },
             field: {
-                name: 'Отмечать просмотренное',
-                description: 'Во встроенном плеере — когда просмотрено больше 90%, ' +
-                    'во внешнем — сразу при открытии'
+                name: t('set_automark'),
+                description: t('set_automark_d')
             }
         });
     }
 
     function startPlugin() {
+        manifest.description = t('description');
         loadCache();
         loadCards();
         loadAnimeTmdb();
